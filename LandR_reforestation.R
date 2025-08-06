@@ -7,15 +7,18 @@ defineModule(sim, list(
   name = "LandR_reforestation",
   description = "LandR-ecosystem module for simulating regeneration following harvest",
   keywords = c("harvest", "reforestation", "assisted migration"),
-  authors = person("Ian", "Eddy", email = "ieddy@canada.ca", role = c("aut", "cre")),
+  authors = c(
+    person(c("Ian"), "Eddy", email = "ian.eddy@canada.ca", role = c("aut", "cre")),
+    person("Parvin", "Kalantari", email = "parvin.kalantari@nrcan-rncan.gc.ca", role = "ctb")
+  ),
   childModules = character(0),
   version = list(SpaDES.core = "0.2.5.9005", LandR_reforestation = "0.0.1"),
-  spatialExtent = raster::extent(rep(NA_real_, 4)),
+  #spatialExtent = terra::ext(rep(NA_real_, 4)),
   timeframe = as.POSIXlt(c(NA, NA)),
   timeunit = "year",
   citation = list("citation.bib"),
   documentation = list("README.txt", "LandR_reforestation.Rmd"),
-  reqdPkgs = list("raster", "PredictiveEcology/LandR@development (>= 1.0.7.9009)", "magrittr"),
+  reqdPkgs = list("terra", "PredictiveEcology/LandR@development (>= 1.0.7.9009)", "magrittr"),
   parameters = rbind(
     #defineParameter("paramName", "paramClass", value, min, max, "parameter description"),
     defineParameter(".plotInitialTime", "numeric", NA, NA, NA,
@@ -29,7 +32,7 @@ defineModule(sim, list(
     defineParameter(".useCache", "logical", FALSE, NA, NA,
                     desc = "Should this entire module be run with caching activated? This is generally
                     intended for data-type modules, where stochasticity and time are not relevant"),
-    defineParameter("cohortDefinitionCols", "character", c("pixelGroup", "age", "speciesCode"), NA, NA,
+    defineParameter("cohortDefinitionCols", "character", LandR::cohortDefinitionCols(), NA, NA,
                     desc = "columns in cohortData that determine unique cohorts"),
     defineParameter("initialB", "numeric", 10, NA, NA, "the initial biomass of a new age-1 cohort"),
     defineParameter("reforestInitialTime", "numeric", start(sim), NA, NA, "Time of first reforest. Set to NA if no
@@ -44,9 +47,9 @@ defineModule(sim, list(
   ),
   inputObjects = bind_rows(
     #expectsInput("objectName", "objectClass", "input object description", sourceURL, ...),
-    expectsInput(objectName = "rstCurrentHarvest", objectClass = "RasterLayer",
-                 desc = "Binary raster layer with locations of harvest (represented as 1)", sourceURL = NA),
-    expectsInput(objectName = "pixelGroupMap", objectClass = "RasterLayer",
+    expectsInput(objectName = "rstCurrentHarvest", objectClass = "SpatRaster",
+                 desc = "Binary raster layer with locations of harvest (represented as 1)", sourceURL = NA),  
+    expectsInput(objectName = "pixelGroupMap", objectClass = "SpatRaster",
                  desc = "Location of pixel groups"),
     expectsInput(objectName = "cohortData", objectClass = "data.table",
                  desc = "table with attributes of cohorts that are harvested"),
@@ -77,15 +80,15 @@ doEvent.LandR_reforestation = function(sim, eventTime, eventType) {
     init = {
       ### check for more detailed object dependencies:
       ### (use `checkObject` or similar)
-
+      
       # do stuff for this event
       sim <- Init(sim)
-
+      
       # schedule future event(s)
       sim <- scheduleEvent(sim, P(sim)$reforestInitialTime, "LandR_reforestation", "reforest", eventPriority = 7)
       sim <- scheduleEvent(sim, P(sim)$.plotInitialTime, "LandR_reforestation", "plot")
       sim <- scheduleEvent(sim, P(sim)$.saveInitialTime, "LandR_reforestation", "save")
-
+      
       if (P(sim)$simulateHarvest) {
         sim <- scheduleEvent(sim, P(sim)$reforestInitialTime, "LandR_reforestation", "simulateHarvest", eventPriority = 6)
       }
@@ -95,27 +98,23 @@ doEvent.LandR_reforestation = function(sim, eventTime, eventType) {
       Plot(sim$harvestedBiomass, new = TRUE, title = "Harvested Biomass")
       sim <- scheduleEvent(sim, time(sim) + P(sim)$.plotInterval, "LandR_reforestation", "plot")
     },
-
+    
     save = {
       Save(sim)
       scheduleEvent(sim, time(sim) + P(sim)$.saveInterval, "LandR_reforestation", "save")
     },
-
+    
     simulateHarvest = {
       sim$rstCurrentHarvest <- makeHarvestRaster(pixelGroupMap = sim$pixelGroupMap,
                                                  time = time(sim))
       scheduleEvent(sim, time(sim) + P(sim)$reforestInterval, "LandR_reforestation", "simulateHarvest", eventPriority = 6)
     },
-
+    
     reforest = {
-
-      #planting new cohorts only scheduled if there is a non-null disturbance layer with current year
-      if (!LandR::scheduleDisturbance(sim$rstCurrentHarvest, time(sim))) {
-        sim <- plantNewCohorts(sim)
-      }
-
+      
+      sim <- plantNewCohorts(sim)
       sim <- scheduleEvent(sim, time(sim) + P(sim)$reforestInterval, "LandR_reforestation", "reforest", eventPriority = 7)
-
+      
     },
     warning(paste("Undefined event type: '", current(sim)[1, "eventType", with = FALSE],
                   "' in module '", current(sim)[1, "moduleName", with = FALSE], "'", sep = ""))
@@ -163,7 +162,7 @@ plantNewCohorts <- function(sim) {
 
   cols <- c(cols, "pixelIndex")
   harvestLoc <- data.table(pixelIndex = 1:ncell(sim$rstCurrentHarvest),
-                           harvest = getValues(sim$rstCurrentHarvest))
+                            harvest = terra::values(sim$rstCurrentHarvest))
   harvestLoc <- harvestLoc[harvest == 1,]$pixelIndex
 
   #double check what cohortDefinitionCOls do - need age, B
@@ -181,6 +180,7 @@ plantNewCohorts <- function(sim) {
   LandR::assertCohortData(sim$cohortData, sim$pixelGroupMap,
                           cohortDefinitionCols = P(sim)$cohortDefinitionCols)
 
+  
   #Remove biomass from cohortData
   #treeHarvestPixelTable used to 0 pixelGroupMap
   outs <- updateCohortDataPostHarvest (newPixelCohortData = harvestPixelCohortData,
@@ -226,7 +226,7 @@ makeHarvestRaster <- function(pixelGroupMap, time) {
 
   if (!suppliedElsewhere("pixelGroupMap", sim)) {
     message("You should probably run LandR_BorealLBMRDataPrep")
-    sim$pixelGroupMap <- raster(extent(-5,5,-5,5), res = c(1,1))
+    sim$pixelGroupMap <- terra::rast(extent(-5,5,-5,5), res = c(1,1))
     sim$pixelGroupMap[] <- replicate(n = 10, expr = sample(1:10, 10, replace = FALSE), simplify = TRUE)
   }
 
@@ -253,9 +253,8 @@ makeHarvestRaster <- function(pixelGroupMap, time) {
 
   if (!suppliedElsewhere("rstCurrentHarvest", sim)) {
     message("No harvest layer supplied. Simulating one year of harvest")
-    sim$rstCurrentharvest <- setValues(sim$pixelGroupMap, round(runif(n = ncell(.), min = 0, max = 0.55), digits = 0))
+    sim$rstCurrentHarvest <- terra::setValues(sim$pixelGroupMap, round(runif(n = ncell(.), min = 0, max = 0.55), digits = 0))
     sim$rstCurrentHarvest[is.na(sim$pixelGroupMap[])] <- NA
-    sim$rstCurrentHarvest@data@attributes <- list("Year" = P(sim)$reforestInitialTime)
   }
 
   if (!suppliedElsewhere("treedHarvestPixelTableSinceLastDisp", sim)) {
