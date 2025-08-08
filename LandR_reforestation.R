@@ -21,10 +21,13 @@ defineModule(sim, list(
   reqdPkgs = list("terra", "PredictiveEcology/LandR@development (>= 1.0.7.9009)", "magrittr"),
   parameters = rbind(
     #defineParameter("paramName", "paramClass", value, min, max, "parameter description"),
-    defineParameter(".plotInitialTime", "numeric", NA, NA, NA,
-                    desc = "This describes the simulation time at which the first plot event should occur"),
+    
+    defineParameter(".plotInitialTime", "numeric", start(sim), NA, NA,
+                    "This is here for backwards compatibility. Please use `.plots`"),
+    defineParameter(".plots", "character", NA, NA, NA,
+                    "This describes the type of 'plotting' to do. See `?Plots` for possible types. To omit, set to NA"),
     defineParameter(".plotInterval", "numeric", NA, NA, NA,
-                    desc = "This describes the simulation time interval between plot events"),
+                    "This describes the simulation time interval between plot events"),
     defineParameter(".saveInitialTime", "numeric", NA, NA, NA,
                     desc = "This describes the simulation time at which the first save event should occur"),
     defineParameter(".saveInterval", "numeric", NA, NA, NA,
@@ -93,9 +96,23 @@ doEvent.LandR_reforestation = function(sim, eventTime, eventType) {
         sim <- scheduleEvent(sim, P(sim)$reforestInitialTime, "LandR_reforestation", "simulateHarvest", eventPriority = 6)
       }
     },
+    # plot = {
+    #   # ! ----- EDIT BELOW ----- ! #
+    #   Plot(sim$harvestedBiomass, new = TRUE, title = "Harvested Biomass")
+    #   sim <- scheduleEvent(sim, time(sim) + P(sim)$.plotInterval, "LandR_reforestation", "plot")
+    # },
+    
     plot = {
-      # ! ----- EDIT BELOW ----- ! #
-      Plot(sim$harvestedBiomass, new = TRUE, title = "Harvested Biomass")
+      if (!is.null(sim$harvestedBiomass)) {
+        Plots(sim$harvestedBiomass,
+              fn       = plot_simpleHarvest,
+              type     = P(sim)$.plots,
+              filename = paste0("harvestedBiomass_year_", time(sim)),
+              title    = paste0("Harvested Biomass: year ", time(sim))
+        )
+      }
+      
+      # Reschedule the next plot event
       sim <- scheduleEvent(sim, time(sim) + P(sim)$.plotInterval, "LandR_reforestation", "plot")
     },
     
@@ -127,7 +144,7 @@ doEvent.LandR_reforestation = function(sim, eventTime, eventType) {
 
 ### template initialization
 Init <- function(sim) {
-
+#testing
   if (is.null(sim$cohortData$planted)){
     if (P(sim)$trackPlanting) {
       sim$cohortData$planted <- NA #this circumvents assertion fails due to non-existing columns
@@ -159,10 +176,9 @@ plantNewCohorts <- function(sim) {
   cols <- cols[cols %in% colnames(cohortData)]
 
   cohortData <- cohortData[, ..cols]
-
   cols <- c(cols, "pixelIndex")
   harvestLoc <- data.table(pixelIndex = 1:ncell(sim$rstCurrentHarvest),
-                            harvest = terra::values(sim$rstCurrentHarvest))
+                            harvest = as.vector(terra::values(sim$rstCurrentHarvest)))
   harvestLoc <- harvestLoc[harvest == 1,]$pixelIndex
 
   #double check what cohortDefinitionCOls do - need age, B
