@@ -24,7 +24,7 @@ defineModule(sim, list(
     
     defineParameter(".plotInitialTime", "numeric", start(sim), NA, NA,
                     "This is here for backwards compatibility. Please use `.plots`"),
-    defineParameter(".plots", "character", NA, NA, NA,
+    defineParameter(".plots", "character", "png", NA, NA,
                     "This describes the type of 'plotting' to do. See `?Plots` for possible types. To omit, set to NA"),
     defineParameter(".plotInterval", "numeric", NA, NA, NA,
                     "This describes the simulation time interval between plot events"),
@@ -101,15 +101,18 @@ doEvent.LandR_reforestation = function(sim, eventTime, eventType) {
     #   Plot(sim$harvestedBiomass, new = TRUE, title = "Harvested Biomass")
     #   sim <- scheduleEvent(sim, time(sim) + P(sim)$.plotInterval, "LandR_reforestation", "plot")
     # },
-    
+    # 
     plot = {
-      if (!is.null(sim$harvestedBiomass)) {
+      
+        if (!is.null(sim$harvestedBiomass)) {
+        # Annual harvest plot
         Plots(sim$harvestedBiomass,
-              fn       = plot_simpleHarvest,
+              fn       = plot_genericMap,
               type     = P(sim)$.plots,
-              filename = paste0("harvestedBiomass_year_", time(sim)),
-              title    = paste0("Harvested Biomass: year ", time(sim))
+              filename = paste0("currentHarvest_year_", time(sim)),
+              title    = paste0("Annual Harvest: year ", time(sim))
         )
+       
       }
       
       # Reschedule the next plot event
