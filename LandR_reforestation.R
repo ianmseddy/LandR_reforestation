@@ -102,7 +102,7 @@ doEvent.LandR_reforestation = function(sim, eventTime, eventType) {
       if (!is.null(sim$harvestedBiomass)) {
         # Annual harvest plot
         Plots(sim$harvestedBiomass,
-              fn       = plot_genericMap,
+              fn       = plot_raster,
               type     = P(sim)$.plots,
               filename = paste0("currentHarvest_year_", time(sim)),
               title    = paste0("Annual Harvest: year ", time(sim))
