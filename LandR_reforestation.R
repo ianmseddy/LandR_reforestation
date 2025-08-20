@@ -96,15 +96,10 @@ doEvent.LandR_reforestation = function(sim, eventTime, eventType) {
         sim <- scheduleEvent(sim, P(sim)$reforestInitialTime, "LandR_reforestation", "simulateHarvest", eventPriority = 6)
       }
     },
-    # plot = {
-    #   # ! ----- EDIT BELOW ----- ! #
-    #   Plot(sim$harvestedBiomass, new = TRUE, title = "Harvested Biomass")
-    #   sim <- scheduleEvent(sim, time(sim) + P(sim)$.plotInterval, "LandR_reforestation", "plot")
-    # },
-    # 
+    
     plot = {
       
-        if (!is.null(sim$harvestedBiomass)) {
+      if (!is.null(sim$harvestedBiomass)) {
         # Annual harvest plot
         Plots(sim$harvestedBiomass,
               fn       = plot_genericMap,
@@ -112,7 +107,7 @@ doEvent.LandR_reforestation = function(sim, eventTime, eventType) {
               filename = paste0("currentHarvest_year_", time(sim)),
               title    = paste0("Annual Harvest: year ", time(sim))
         )
-       
+        
       }
       
       # Reschedule the next plot event
@@ -147,14 +142,14 @@ doEvent.LandR_reforestation = function(sim, eventTime, eventType) {
 
 ### template initialization
 Init <- function(sim) {
-#testing
+  #testing
   if (is.null(sim$cohortData$planted)){
     if (P(sim)$trackPlanting) {
       sim$cohortData$planted <- NA #this circumvents assertion fails due to non-existing columns
       #it is intended to be a temporary solution until the assertion is fixed to check existing columns only
     }
   }
-
+  
   #provenanceTable must be created from speciesEcoregion if not supplied
   #however this table is not always available during .inputObjects
   if (is.null(sim$provenanceTable)) {
@@ -162,7 +157,7 @@ Init <- function(sim) {
                                       Provenance = sim$speciesEcoregion$ecoregionGroup,
                                       speciesCode = sim$speciesEcoregion$speciesCode)
   }
-
+  
   return(invisible(sim))
 }
 
@@ -173,32 +168,32 @@ Save <- function(sim) {
 }
 
 plantNewCohorts <- function(sim) {
-
+  
   cohortData <- copy(sim$cohortData)
   cols <- unique(c("pixelGroup", "B", "ecoregionGroup", P(sim)$cohortDefinitionCols))
   cols <- cols[cols %in% colnames(cohortData)]
-
+  
   cohortData <- cohortData[, ..cols]
   cols <- c(cols, "pixelIndex")
   harvestLoc <- data.table(pixelIndex = 1:ncell(sim$rstCurrentHarvest),
-                            harvest = as.vector(terra::values(sim$rstCurrentHarvest)))
+                           harvest = as.vector(terra::values(sim$rstCurrentHarvest)))
   harvestLoc <- harvestLoc[harvest == 1,]$pixelIndex
-
+  
   #double check what cohortDefinitionCOls do - need age, B
   pixelCohortData <- LandR::addPixels2CohortData(cohortData = cohortData,
                                                  pixelGroupMap = sim$pixelGroupMap,
                                                  cohortDefinitionCols = P(sim)$cohortDefinitionCols)
-
+  
   harvestPixelCohortData <- pixelCohortData[pixelIndex %in% harvestLoc, ..cols]
-
+  
   #TODO: confirm replanting mechanics - if no species are present, replant with all species
   harvestPixelCohortData <- harvestPixelCohortData[pixelGroup != 0 & !is.na(speciesCode)]
-
+  
   thpt <- unique(harvestPixelCohortData[, .(pixelGroup, pixelIndex)])
-
+  
   LandR::assertCohortData(sim$cohortData, sim$pixelGroupMap,
                           cohortDefinitionCols = P(sim)$cohortDefinitionCols)
-
+  
   
   #Remove biomass from cohortData
   #treeHarvestPixelTable used to 0 pixelGroupMap
@@ -213,18 +208,18 @@ plantNewCohorts <- function(sim) {
                                        provenanceTable = sim$provenanceTable,
                                        successionTimestep = P(sim)$successionTimestep,
                                        trackPlanting = P(sim)$trackPlanting)
-
+  
   sim$cohortData <- outs$cohortData
   sim$pixelGroupMap <- outs$pixelGroupMap
   sim$pixelGroupMap[] <- as.integer(sim$pixelGroupMap[])
   LandR::assertCohortData(sim$cohortData, sim$pixelGroupMap,
                           cohortDefinitionCols = P(sim)$cohortDefinitionCols)
-
+  
   return(invisible(sim))
 }
 
 makeHarvestRaster <- function(pixelGroupMap, time) {
-
+  
   index <- 1:ncell(pixelGroupMap)
   index <- index[!is.na(pixelGroupMap[])]
   rstCurrentHarvest <- pixelGroupMap
@@ -232,7 +227,7 @@ makeHarvestRaster <- function(pixelGroupMap, time) {
   rstCurrentHarvest[!is.na(rstCurrentHarvest)] <- 0
   rstCurrentHarvest[harvestLoc] <- 1
   rstCurrentHarvest@data@attributes$Year <- time
-
+  
   return(rstCurrentHarvest)
 }
 
@@ -242,13 +237,13 @@ makeHarvestRaster <- function(pixelGroupMap, time) {
   #cacheTags <- c(currentModule(sim), "function:.inputObjects") ## uncomment this if Cache is being used
   dPath <- asPath(getOption("reproducible.destinationPath", dataPath(sim)), 1)
   message(currentModule(sim), ": using dataPath '", dPath, "'.")
-
+  
   if (!suppliedElsewhere("pixelGroupMap", sim)) {
     message("You should probably run LandR_BorealLBMRDataPrep")
     sim$pixelGroupMap <- terra::rast(extent(-5,5,-5,5), res = c(1,1))
     sim$pixelGroupMap[] <- replicate(n = 10, expr = sample(1:10, 10, replace = FALSE), simplify = TRUE)
   }
-
+  
   if (!suppliedElsewhere("cohortData", sim)) {
     #Figure out what cohort data looks like
     B <- runif(10, 1, 100)
@@ -261,7 +256,7 @@ makeHarvestRaster <- function(pixelGroupMap, time) {
                                  "mortality" = 0,
                                  "aNPPAct" = 1,
                                  "speciesProportion" = 1
-                                 )
+    )
     #Add second cohort to a pixelGroup so it is a little more realistic for now
     twoCohort <- data.table("Abie_las", 1, 1, 20, sim$cohortData$B[1], sim$cohortData$B[1]*2, 0, 1, 0.5)
     names(twoCohort) <- names(sim$cohortData)
@@ -269,19 +264,19 @@ makeHarvestRaster <- function(pixelGroupMap, time) {
     sim$cohortData[1,]$speciesProportion <- 0.5
     sim$cohortData <- rbind(sim$cohortData, twoCohort)
   }
-
+  
   if (!suppliedElsewhere("rstCurrentHarvest", sim)) {
     message("No harvest layer supplied. Simulating one year of harvest")
     sim$rstCurrentHarvest <- terra::setValues(sim$pixelGroupMap, round(runif(n = ncell(.), min = 0, max = 0.55), digits = 0))
     sim$rstCurrentHarvest[is.na(sim$pixelGroupMap[])] <- NA
   }
-
+  
   if (!suppliedElsewhere("treedHarvestPixelTableSinceLastDisp", sim)) {
-
+    
     sim$treedHarvestPixelTableSinceLastDisp <- data.table(pixelIndex = integer(0), pixelGroup = integer(0),
-                                                       harvestTime = numeric(0))
+                                                          harvestTime = numeric(0))
   }
-
+  
   if (!suppliedElsewhere("speciesEcoregion", sim)) {
     sim$speciesEcoregion <- data.table(factor(ecoregionGroup = rep(x = 1:2, each = 5)),
                                        speciesCode = rep(x = c("Pice_gla", "Pice_mar", "Popu_tre", "Pinu_con", "Abie_las"),
@@ -291,7 +286,7 @@ makeHarvestRaster <- function(pixelGroupMap, time) {
                                        year = 0)
     sim$speciesEcoregion[, maxANPP := maxB/30]
   }
-
+  
   return(invisible(sim))
 }
 ### add additional events as needed by copy/pasting from above
