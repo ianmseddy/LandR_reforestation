@@ -29,7 +29,7 @@ defineModule(sim, list(
     defineParameter(".useCache", "logical", FALSE, NA, NA,
                     desc = "Should this entire module be run with caching activated? This is generally
                     intended for data-type modules, where stochasticity and time are not relevant"),
-    defineParameter("cohortDefinitionCols", "character", c("pixelGroup", "age", "speciesCode"), NA, NA,
+    defineParameter("cohortDefinitionCols", "character", LandR::cohortDefinitionCols(), NA, NA,
                     desc = "columns in cohortData that determine unique cohorts"),
     defineParameter("initialB", "numeric", 10, NA, NA, "the initial biomass of a new age-1 cohort"),
     defineParameter("reforestInitialTime", "numeric", start(sim), NA, NA, "Time of first reforest. Set to NA if no
@@ -110,9 +110,7 @@ doEvent.LandR_reforestation = function(sim, eventTime, eventType) {
     reforest = {
 
       #planting new cohorts only scheduled if there is a non-null disturbance layer with current year
-      if (!LandR::scheduleDisturbance(sim$rstCurrentHarvest, time(sim))) {
-        sim <- plantNewCohorts(sim)
-      }
+      sim <- plantNewCohorts(sim)
 
       sim <- scheduleEvent(sim, time(sim) + P(sim)$reforestInterval, "LandR_reforestation", "reforest", eventPriority = 7)
 
@@ -163,7 +161,7 @@ plantNewCohorts <- function(sim) {
 
   cols <- c(cols, "pixelIndex")
   harvestLoc <- data.table(pixelIndex = 1:ncell(sim$rstCurrentHarvest),
-                           harvest = getValues(sim$rstCurrentHarvest))
+                           harvest = as.vector(sim$rstCurrentHarvest))
   harvestLoc <- harvestLoc[harvest == 1,]$pixelIndex
 
   #double check what cohortDefinitionCOls do - need age, B
