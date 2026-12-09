@@ -15,7 +15,7 @@ defineModule(sim, list(
   timeunit = "year",
   citation = list("citation.bib"),
   documentation = list("README.txt", "LandR_reforestation.Rmd"),
-  reqdPkgs = list("raster", "PredictiveEcology/LandR@development (>= 1.0.7.9009)", "magrittr"),
+  reqdPkgs = list("quickPlot", "raster", "PredictiveEcology/LandR@development (>= 1.0.7.9009)", "magrittr"),
   parameters = rbind(
     #defineParameter("paramName", "paramClass", value, min, max, "parameter description"),
     defineParameter(".plotInitialTime", "numeric", NA, NA, NA,
